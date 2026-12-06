@@ -22,6 +22,7 @@
   .brand img { width: 26px; height: 26px; }
   .biz { font-size: 1.3rem; font-weight: 800; margin: 12px 0 2px; word-break: break-word; }
   .sub { font-size: .92rem; opacity: .88; }
+  .paid.late { background: #fee2e2; color: #991b1b; }
   .paid { display: inline-block; margin-top: 10px; background: rgba(255,255,255,.14); border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: .9rem; }
   main { max-width: 520px; margin: -44px auto 0; padding: 0 14px 28px; }
   .card { background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 6px 24px rgba(29,43,75,.12); margin-bottom: 14px; }
@@ -114,7 +115,7 @@
     view.innerHTML = `<section class="card">
       <h1>${esc(d.t || "")}${d.u ? " · " + esc(d.u) : ""}</h1>
       <div class="total">${esc(money(d.a))}</div>
-      <p class="range">${esc(range(d.f, d.q))}</p>
+      <p class="range">${esc(Array.isArray(d.ms) && d.ms.length ? (d.ms.length === 1 ? label(d.ms[0]) : d.ms.every((m, i) => !i || Rent.addMonths(d.ms[i - 1], 1) === m) ? range(d.ms[0], d.ms.length) : d.ms.map(label).join(", ")) : range(d.f, d.q))}</p>
       <div class="rows">${[[L("paidVia"), d.y || ""], [L("txCode"), d.r || "—"]].map(([k, v]) => `<div class="row"><div><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div></div>`).join("")}</div>
       <p class="note">${esc(L("confirmHelp"))}</p>
       <a class="btn primary" id="openApp" href="${esc(intent)}">${esc(L("confirmOpen"))}</a>
@@ -140,13 +141,18 @@
   document.title = `${L("rentPayTitle")} · ${d.n}`;
   $("biz").textContent = d.n;
   $("sub").textContent = [d.u, `${L("rentPerMonth")}: ${money(d.a)}`].filter(Boolean).join(" · ");
+  const owed = Array.isArray(d.o) ? d.o.slice().sort() : null;
   const paidEl = $("paid"); paidEl.hidden = false;
-  paidEl.textContent = d.p ? `✓ ${L("paidUpTo")} ${label(d.p)}` : L("noRentYet");
-  const first = d.p ? Rent.addMonths(d.p, 1) : d.s;
+  paidEl.textContent = owed && owed.length ? `⚠ ${L("owedMonths", owed.length)}` : d.p ? `✓ ${L("paidUpTo")} ${label(d.p)}` : L("noRentYet");
+  if (owed && owed.length) paidEl.classList.add("late");
+  // Months to pay, oldest first: months still owed (gaps included), then the months after the last one paid.
+  const seq = n => { const out = (owed || []).slice(0, n); let m = owed ? Rent.addMonths([d.p || "", d.s || "", ...(owed.length ? [owed[owed.length - 1]] : [])].sort().pop(), 1) : (d.p ? Rent.addMonths(d.p, 1) : d.s); while (out.length < n) { if (!out.includes(m)) out.push(m); m = Rent.addMonths(m, 1); } return out; };
+  const first = seq(1)[0];
+  const listLabel = ms => { const run = ms.every((m, i) => !i || Rent.addMonths(ms[i - 1], 1) === m); return ms.length === 1 ? label(ms[0]) : run ? range(ms[0], ms.length) : ms.map(label).join(", "); };
   const methods = (d.m || []).filter(Pay.valid);
   const COLORS = { mpesa_till: "#4CAF50", mpesa_paybill: "#4CAF50", airtel: "#E40000", momo: "#FFCB05", gcash: "#0070E0", bank: "#1D2B4B", link: "#E0662A", paypal: "#003087" };
   const ref = d.u || d.t || "";
-  let n = 1, pick = -1;
+  let n = owed && owed.length ? owed.length : 1, pick = -1;
   const total = () => Math.round(d.a * n * 100) / 100;
 
   function render() {
@@ -179,7 +185,8 @@
     view.innerHTML = `<section class="card">
         <h1>${esc(L("howManyMonths"))}</h1>
         <div class="stepper"><button type="button" data-n="-1" aria-label="−">−</button><output id="n" aria-live="polite">${n}</output><button type="button" data-n="1" aria-label="+">+</button></div>
-        <p class="range">${esc(range(first, n))}</p>
+        <p class="range">${esc(listLabel(seq(n)))}</p>
+        ${owed && owed.length ? `<p class="note" style="text-align:center">${esc(L("owedNote", owed.length))}</p>` : ""}
         <div class="total">${esc(money(total()))}</div>
       </section>
       <section class="card"><h1>${esc(L("payChoose"))}</h1>${methods.map((x, i) => {
@@ -222,8 +229,9 @@
     if (b.dataset.a === "send" || b.dataset.a === "sendmail") {
       const m = methods[pick], code = ($("code").value || "").trim().toUpperCase();
       const name = Pay.qrFor(m, 0, "", d.c, lang, d.n).name;
-      const link = Rent.confirmUrl({ i: d.i, n: d.n, t: d.t, u: d.u, f: first, q: n, a: total(), c: d.c, l: d.l, k: d.k, y: name, r: code });
-      const text = L("tenantPaidText", { name: d.t, amount: money(total()), months: range(first, n), unit: d.u, method: name, code: code || "—" }) + "\n" + link;
+      const ms = seq(n);
+      const link = Rent.confirmUrl({ i: d.i, n: d.n, t: d.t, u: d.u, f: ms[0], q: n, ms, a: total(), c: d.c, l: d.l, k: d.k, y: name, r: code });
+      const text = L("tenantPaidText", { name: d.t, amount: money(total()), months: listLabel(ms), unit: d.u, method: name, code: code || "—" }) + "\n" + link;
       if (b.dataset.a === "sendmail") { location.href = `mailto:${encodeURIComponent(d.e).replace(/%40/g, "@")}?subject=${encodeURIComponent(L("rentPayTitle") + " · " + (d.u || d.t || "") + (code ? " · " + code : ""))}&body=${encodeURIComponent(text)}`; return; }
       location.href = d.w ? `https://wa.me/${d.w}?text=${encodeURIComponent(text)}` : `sms:?body=${encodeURIComponent(text)}`;
     }

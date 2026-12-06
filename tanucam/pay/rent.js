@@ -50,11 +50,30 @@ const Rent = (() => {
     }
     return last;
   }
+  // Every month paid: rent lines on receipts for money received directly, and on invoices paid in full.
+  function paidMonths(customerId, docs, pays, today) {
+    const set = new Set();
+    for (const d of docs) {
+      if (d.customerId !== customerId || d.void) continue;
+      const paid = (d.type === "receipt" && !(d.paymentIds && d.paymentIds.length)) || (d.type === "invoice" && Money.invoiceStatus(d, pays, today).balance <= 0);
+      if (paid) for (const l of d.lines || []) if (isRent(l)) set.add(l.rentMonth);
+    }
+    return set;
+  }
+  // Months still owed, from the month rent started up to this month (gaps included), oldest first.
+  const since = c => ((c.rent && c.rent.since) || (c.createdAt || "").slice(0, 7) || "").slice(0, 7);
+  function owedMonths(c, docs, pays, today) {
+    const start = since(c), now = today.slice(0, 7), paid = paidMonths(c.id, docs, pays, today), out = [];
+    if (!start) return out;
+    for (let m = start; m <= now && out.length < 120; m = addMonths(m, 1)) if (!paid.has(m)) out.push(m);
+    return out;
+  }
   // The tenant's own page: unit, rent, months paid, ways to pay, and the manager's WhatsApp for "I've paid".
-  function tenantUrl(b, c, paid, today = new Date()) {
+  function tenantUrl(b, c, paid, today = new Date(), owed) {
     const r = c.rent || {};
+    if (!owed && typeof UI !== "undefined") owed = owedMonths(c, UI.ofBiz("docs"), UI.ofBiz("payments"), UI.today());
     const m = (b.pay || []).filter(Pay.valid).map(x => { const y = {}; for (const k of ["type", "label", "number", "account", "name", "vpa", "key", "city", "user", "tag", "details", "iban", "bic", "url", "qr"]) if (x[k]) y[k] = x[k]; return y; });
-    const data = { v: 1, x: "t", n: b.name || "", i: c.id, t: (c.name || "").split(/\s+/)[0], u: r.unit || "", a: Money.num(r.amount), c: b.currency || "", l: c.lang || b.lang || "en", k: b.country || "", p: paid || "", s: ym(today), w: intlPhone(b.phone || "", b.country).replace(/\D/g, ""), e: /@/.test(b.email || "") ? b.email.trim() : "", m };
+    const data = { v: 1, x: "t", n: b.name || "", i: c.id, t: (c.name || "").split(/\s+/)[0], u: r.unit || "", a: Money.num(r.amount), c: b.currency || "", l: c.lang || b.lang || "en", k: b.country || "", p: paid || "", s: ym(today), w: intlPhone(b.phone || "", b.country).replace(/\D/g, ""), e: /@/.test(b.email || "") ? b.email.trim() : "", o: (owed || []).slice(0, 24), m };
     return SITE + "#" + Pay.b64u(JSON.stringify(data));
   }
   function readLink(text) {
@@ -64,5 +83,5 @@ const Rent = (() => {
   }
   // What the tenant sends back: the months, amount, method and the transaction code, for the manager to confirm.
   const confirmUrl = o => SITE + "#" + Pay.b64u(JSON.stringify({ v: 1, x: "c", ...o }));
-  return { SITE, paidThrough, tenantUrl, readLink, confirmUrl, ym, addMonths, monthLabel, lineName, months, isRent, makeLine, billed, shift, next, periodMonths, lateFeeDue };
+  return { SITE, paidThrough, paidMonths, owedMonths, since, tenantUrl, readLink, confirmUrl, ym, addMonths, monthLabel, lineName, months, isRent, makeLine, billed, shift, next, periodMonths, lateFeeDue };
 })();
