@@ -157,5 +157,5 @@ const Pay = (() => {
     airtel: { UG: "*185#", TZ: "*150*60#" },
   };
   const ussd = (m, country) => (USSD[m.type] || {})[country] || "";
-  return { ussd, pageUrl, readPage, PAGE, paypal, venmo, cashapp, qrText, qrFor, epc, shortName, drawQR, lines, valid, pix, upi, crc16 };
+  return { b64u, unb64u, ussd, pageUrl, readPage, PAGE, paypal, venmo, cashapp, qrText, qrFor, epc, shortName, drawQR, lines, valid, pix, upi, crc16 };
 })();
