@@ -89,17 +89,19 @@ const Pay = (() => {
     return { text: rows.join("\n"), pay: false, name: shortName(m, L) };
   }
   // QR matrix for drawing: { size, dark(r, c) }.
-  function matrix(text) {
-    const q = qrcode(0, "M");
+  function matrix(text, level) {
+    const q = qrcode(0, level || "M");
     q.addData(unescape(encodeURIComponent(text)), "Byte"); // UTF-8 bytes
     q.make();
     return { size: q.getModuleCount(), dark: (r, c) => q.isDark(r, c) };
   }
-  function drawQR(ctx, text, x, y, size) {
-    const m = matrix(text), quiet = 2, cell = size / (m.size + quiet * 2);
+  function drawQR(ctx, text, x, y, size, level) {
+    // Whole-pixel squares, centred: even modules scan far better than blurred fractional ones.
+    const m = matrix(text, level), quiet = 2, cell = Math.max(1, Math.floor(size / (m.size + quiet * 2)));
+    const ox = Math.round(x + (size - m.size * cell) / 2), oy = Math.round(y + (size - m.size * cell) / 2);
     ctx.fillStyle = "#fff"; ctx.fillRect(x, y, size, size); ctx.fillStyle = "#000";
     for (let r = 0; r < m.size; r++) for (let c = 0; c < m.size; c++)
-      if (m.dark(r, c)) ctx.fillRect(Math.floor(x + (c + quiet) * cell), Math.floor(y + (r + quiet) * cell), Math.ceil(cell), Math.ceil(cell));
+      if (m.dark(r, c)) ctx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
   }
   // Lines printed under "How to pay", in the document's language: [label, value].
   function lines(m, lang, ref) {
@@ -128,15 +130,25 @@ const Pay = (() => {
   const PAGE = "https://shoptrackersupport.github.io/tanucam/pay/";
   const b64u = str => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const unb64u = str => decodeURIComponent(escape(atob(str.replace(/-/g, "+").replace(/_/g, "/"))));
-  const KEEP = ["type", "label", "number", "account", "name", "vpa", "key", "city", "user", "tag", "phone", "email", "details", "iban", "bic", "url", "qr"];
+  // Short names for the method fields keep the link (and its QR code) small.
+  const SHORT = { type: "t", label: "o", number: "n", account: "a", name: "m", vpa: "v", key: "k", city: "c", user: "u", tag: "g", details: "x", iban: "i", bic: "b", url: "l", qr: "q" };
+  const LONG = Object.fromEntries(Object.entries(SHORT).map(([k, v]) => [v, k]));
   function pageUrl(o) {
-    const m = (o.methods || []).filter(valid).map(x => { const y = {}; for (const k of KEEP) if (x[k]) y[k] = x[k]; return y; });
+    const m = (o.methods || []).filter(valid).map(x => { const y = {}; for (const k in SHORT) if (x[k]) y[SHORT[k]] = x[k]; return y; });
     if (!m.length || !(o.amount > 0)) return "";
-    const data = { v: 1, n: o.name || "", a: Math.round(o.amount * 100) / 100, c: o.currency || "", r: o.ref || "", l: o.lang || "en", k: o.country || "", d: o.due || "", m };
+    const data = { v: 2, n: o.name || "", a: Math.round(o.amount * 100) / 100, c: o.currency || "", r: o.ref || "", l: o.lang || "en", m };
+    if (o.country) data.k = o.country;
+    if (o.due) data.d = o.due;
     return PAGE + "#" + b64u(JSON.stringify(data));
   }
   function readPage(hash) {
-    try { const d = JSON.parse(unb64u(String(hash || "").replace(/^#/, ""))); return d && d.v === 1 && Array.isArray(d.m) && d.m.length ? d : null; } catch (e) { return null; }
+    try {
+      const d = JSON.parse(unb64u(String(hash || "").replace(/^#/, "")));
+      if (!d || !Array.isArray(d.m) || !d.m.length) return null;
+      if (d.v === 2) d.m = d.m.map(x => { const y = {}; for (const k in x) y[LONG[k] || k] = x[k]; return y; });
+      else if (d.v !== 1) return null;
+      return d;
+    } catch (e) { return null; }
   }
   return { pageUrl, readPage, PAGE, paypal, venmo, cashapp, qrText, qrFor, epc, shortName, drawQR, lines, valid, pix, upi, crc16 };
 })();
