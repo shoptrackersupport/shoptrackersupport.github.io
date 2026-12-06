@@ -171,7 +171,8 @@
       <section class="card">
         <h1>✓ ${esc(L("iPaid"))}</h1>
         <label class="stack">${esc(L("txCode"))}<input id="code" autocomplete="off" autocapitalize="characters" maxlength="30" placeholder="QJK3XYZ12A"></label>
-        <button class="btn wa" type="button" data-a="send">${esc(L("sendTo", d.n))}</button>
+        ${d.w || !d.e ? `<button class="btn wa" type="button" data-a="send">${esc(L("sendTo", d.n))}</button>` : ""}
+        ${d.e ? `<button class="btn secondary" type="button" data-a="sendmail">✉ ${esc(L("sendEmailTo", d.n))}</button>` : ""}
         <p class="note">${esc(L("willConfirm"))}</p>
       </section>`;
     }
@@ -191,6 +192,7 @@
         <label class="btn secondary">📷 ${esc(L("issuePhotos"))}<input type="file" id="iPh" accept="image/*" multiple hidden></label>
         <p class="note" id="iPhN"></p>
         <button class="btn wa" type="button" data-a="issue">${esc(L("issueSend", d.n))}</button>
+        ${d.e ? `<button class="btn secondary" type="button" data-a="issuemail">✉ ${esc(L("sendEmailTo", d.n))}</button>` : ""}
         <p class="note">${esc(L("issueNote", d.n))}</p>
       </section>`;
   }
@@ -198,16 +200,18 @@
   // Photos are made smaller on the phone (max 1600 px) so WhatsApp sends them quickly.
   const shrink = f => new Promise(ok => { const img = new Image(), u = URL.createObjectURL(f); img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => ok(new File([b], (f.name || "photo").replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" })), "image/jpeg", .82); }; img.onerror = () => { URL.revokeObjectURL(u); ok(f); }; img.src = u; });
   view.addEventListener("change", async e => { if (e.target.id !== "iPh") return; photos = await Promise.all([...e.target.files].slice(0, 6).map(shrink)); $("iPhN").textContent = photos.length ? "📷 " + L("issuePhotosSent", photos.length) : ""; });
-  async function sendIssue() {
+  async function sendIssue(byMail) {
     const g = $("iCat").value, body = ($("iText").value || "").trim(); if (!body && !photos.length) return toast(L("issueText"));
     const link = Rent.SITE + "#" + Pay.b64u(JSON.stringify({ v: 1, x: "p", i: d.i, n: d.n, t: d.t, u: d.u, l: d.l, g, b: body.slice(0, 600), ph: photos.length, at: Date.now() }));
     const text = L("issueMsg", { name: d.t, unit: d.u, cat: L("issue_" + g), text: body }) + "\n" + link;
-    if (photos.length && navigator.canShare && navigator.canShare({ files: photos })) { try { await navigator.share({ files: photos, text }); return; } catch (err) { if (err && err.name === "AbortError") return; } }
+    if (photos.length && navigator.canShare && navigator.canShare({ files: photos })) { try { await navigator.share({ files: photos, text, title: L("issueTitle") }); return; } catch (err) { if (err && err.name === "AbortError") return; } }
+    if (byMail) { if (photos.length) toast(L("issueEmailNote")); location.href = `mailto:${encodeURIComponent(d.e).replace(/%40/g, "@")}?subject=${encodeURIComponent(L("issueTitle") + " · " + (d.u || d.t || ""))}&body=${encodeURIComponent(text)}`; return; }
     location.href = d.w ? `https://wa.me/${d.w}?text=${encodeURIComponent(text)}` : `sms:?body=${encodeURIComponent(text)}`;
   }
   view.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b || b.dataset.copy !== undefined) return;
-    if (b.dataset.a === "issue") return sendIssue();
+    if (b.dataset.a === "issue") return sendIssue(false);
+    if (b.dataset.a === "issuemail") return sendIssue(true);
     if (b.dataset.n) { n = Math.min(24, Math.max(1, n + +b.dataset.n)); return render(); }
     if (b.dataset.i !== undefined) { pick = +b.dataset.i; render(); const pc = $("payCard"); if (pc) pc.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (b.dataset.a === "scan") {
@@ -215,11 +219,12 @@
       box.hidden = false; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); Pay.drawQR(x, q.text, 0, 0, c.width);
       return box.scrollIntoView({ behavior: "smooth", block: "center" });
     }
-    if (b.dataset.a === "send") {
+    if (b.dataset.a === "send" || b.dataset.a === "sendmail") {
       const m = methods[pick], code = ($("code").value || "").trim().toUpperCase();
       const name = Pay.qrFor(m, 0, "", d.c, lang, d.n).name;
       const link = Rent.confirmUrl({ i: d.i, n: d.n, t: d.t, u: d.u, f: first, q: n, a: total(), c: d.c, l: d.l, k: d.k, y: name, r: code });
       const text = L("tenantPaidText", { name: d.t, amount: money(total()), months: range(first, n), unit: d.u, method: name, code: code || "—" }) + "\n" + link;
+      if (b.dataset.a === "sendmail") { location.href = `mailto:${encodeURIComponent(d.e).replace(/%40/g, "@")}?subject=${encodeURIComponent(L("rentPayTitle") + " · " + (d.u || d.t || "") + (code ? " · " + code : ""))}&body=${encodeURIComponent(text)}`; return; }
       location.href = d.w ? `https://wa.me/${d.w}?text=${encodeURIComponent(text)}` : `sms:?body=${encodeURIComponent(text)}`;
     }
   });

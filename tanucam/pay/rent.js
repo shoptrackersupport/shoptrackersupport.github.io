@@ -54,7 +54,7 @@ const Rent = (() => {
   function tenantUrl(b, c, paid, today = new Date()) {
     const r = c.rent || {};
     const m = (b.pay || []).filter(Pay.valid).map(x => { const y = {}; for (const k of ["type", "label", "number", "account", "name", "vpa", "key", "city", "user", "tag", "details", "iban", "bic", "url", "qr"]) if (x[k]) y[k] = x[k]; return y; });
-    const data = { v: 1, x: "t", n: b.name || "", i: c.id, t: (c.name || "").split(/\s+/)[0], u: r.unit || "", a: Money.num(r.amount), c: b.currency || "", l: c.lang || b.lang || "en", k: b.country || "", p: paid || "", s: ym(today), w: intlPhone(b.phone || "", b.country).replace(/\D/g, ""), m };
+    const data = { v: 1, x: "t", n: b.name || "", i: c.id, t: (c.name || "").split(/\s+/)[0], u: r.unit || "", a: Money.num(r.amount), c: b.currency || "", l: c.lang || b.lang || "en", k: b.country || "", p: paid || "", s: ym(today), w: intlPhone(b.phone || "", b.country).replace(/\D/g, ""), e: /@/.test(b.email || "") ? b.email.trim() : "", m };
     return SITE + "#" + Pay.b64u(JSON.stringify(data));
   }
   function readLink(text) {
