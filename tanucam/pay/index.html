@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1D2B4B">
+<title>Pay · Tanucam Invoice</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- Tanucam Invoice "Pay now" page.
+     Everything this page shows comes from the part of the link after "#", which browsers never send to
+     any server. There are no cookies, analytics or requests: the page only builds payment links and QR codes
+     in your browser. Payment happens in the customer's own PayPal, Venmo, Cash App, bank or wallet app. -->
+<style>
+  :root { --navy: #1D2B4B; --orange: #E0662A; --ink: #111827; --mute: #4b5563; --line: #e5e7eb; --bg: #f4f5f8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); min-height: 100vh; }
+  .top { background: linear-gradient(135deg, var(--navy), #2b3f6b); color: #fff; padding: 22px 18px 64px; text-align: center; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; opacity: .9; }
+  .brand img { width: 26px; height: 26px; }
+  .biz { font-size: 1.35rem; font-weight: 800; margin: 14px 0 2px; word-break: break-word; }
+  .due { font-size: .9rem; opacity: .85; }
+  .amount { font-size: 2.4rem; font-weight: 900; margin: 4px 0; letter-spacing: -.5px; }
+  .ref { font-size: .9rem; opacity: .85; }
+  main { max-width: 520px; margin: -44px auto 0; padding: 0 14px 28px; }
+  .card { background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 6px 24px rgba(29,43,75,.12); }
+  h1 { font-size: 1.1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
+  .method { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 14px; margin: 0 0 10px; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; min-height: 60px; }
+  .method:hover, .method:focus-visible { border-color: var(--orange); outline: none; }
+  .method .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 900; flex: none; }
+  .method .sub { display: block; font-weight: 400; color: var(--mute); font-size: .88rem; }
+  .method .go { margin-left: auto; color: var(--orange); font-size: 1.4rem; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; border: 0; border-radius: 999px; padding: 15px 18px; font: inherit; font-weight: 800; cursor: pointer; text-decoration: none; margin: 0 0 10px; min-height: 52px; }
+  .primary { background: var(--orange); color: #fff; }
+  .secondary { background: var(--navy); color: #fff; }
+  .ghost { background: transparent; color: var(--navy); border: 2px solid var(--line); }
+  .back { background: none; border: 0; color: var(--navy); font: inherit; font-weight: 700; padding: 6px 0; margin-bottom: 8px; cursor: pointer; }
+  .rows { border: 1px solid var(--line); border-radius: 12px; margin: 6px 0 14px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row .k { color: var(--mute); font-size: .85rem; }
+  .row .v { font-weight: 700; word-break: break-all; }
+  .row .copy { margin-left: auto; flex: none; background: #eef1f7; color: var(--navy); border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700; font-size: .85rem; cursor: pointer; min-height: 40px; }
+  .note { color: var(--mute); font-size: .9rem; margin: 6px 0 12px; }
+  .qr { display: block; margin: 8px auto 6px; width: min(280px, 80vw); height: auto; image-rendering: pixelated; }
+  .safe { text-align: center; color: var(--mute); font-size: .82rem; margin: 18px 8px 0; }
+  .made { text-align: center; font-size: .8rem; margin-top: 8px; }
+  .made a { color: var(--navy); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 700; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+  .err { text-align: center; padding: 30px 10px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="icon.svg" alt="">Tanucam Invoice</div>
+  <div class="biz" id="biz"></div>
+  <div class="due" id="dueLbl"></div>
+  <div class="amount" id="amount"></div>
+  <div class="ref" id="ref"></div>
+</header>
+<main>
+  <section class="card" id="view" aria-live="polite"></section>
+  <p class="safe" id="safe"></p>
+  <p class="made"><a href="https://play.google.com/store/apps/details?id=com.tanucam.invoice" rel="noopener">Tanucam Invoice</a></p>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="doclang.js"></script>
+<script src="qrcode.js"></script>
+<script src="pay.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const d = Pay.readPage(location.hash);
+  const lang = d && DOC_T[d.l] ? d.l : ((navigator.language || "en").slice(0, 2) in DOC_T ? (navigator.language || "en").slice(0, 2) : "en");
+  const L = (k, ...a) => dt(lang, k, ...a);
+  document.documentElement.lang = lang === "tl" ? "fil" : lang;
+  $("safe").textContent = L("paySafe");
+  const view = $("view");
+  if (!d) { $("biz").textContent = "Tanucam Invoice"; view.innerHTML = `<p class="err">${esc(L("payInvalid"))}</p>`; return; }
+
+  const money = v => docMoney(v, d.c, lang, d.k);
+  document.title = `${L("payNow")} · ${d.n || "Tanucam Invoice"}`;
+  $("biz").textContent = d.n;
+  $("dueLbl").textContent = L("payDue");
+  $("amount").textContent = money(d.a);
+  $("ref").textContent = [d.r, d.d ? `${L("due")} ${docDate(d.d, lang, d.k)}` : ""].filter(Boolean).join(" · ");
+
+  const COLORS = { paypal: "#003087", venmo: "#008CFF", cashapp: "#00C244", zelle: "#6D1ED4", mpesa_till: "#4CAF50", mpesa_paybill: "#4CAF50", airtel: "#E40000", momo: "#FFCB05", gcash: "#0070E0", upi: "#5F259F", pix: "#32BCAD", bank: "#1D2B4B", link: "#E0662A" };
+  const methods = d.m.filter(Pay.valid);
+  // For each method: the QR text, and a link that opens the payment site or app when there is one.
+  const info = m => {
+    const q = Pay.qrFor(m, d.a, d.r, d.c, lang, d.n, money);
+    const site = q.pay && /^(https?:|upi:)/i.test(q.text) ? q.text : "";
+    return { q, site, name: q.name, lines: Pay.lines(m, lang, d.r) };
+  };
+
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1600); }
+  function copy(text) {
+    const done = () => toast(L("payCopied"));
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) {} ta.remove(); }
+  }
+  const rows = list => `<div class="rows">${list.map(([k, v]) => `<div class="row"><div><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div><button class="copy" type="button" data-copy="${esc(v)}">${esc(L("payCopy"))}</button></div>`).join("")}</div>`;
+  const icon = (m, n) => `<span class="ic" style="background:${COLORS[m.type] || "#1D2B4B"};${m.type === "momo" ? "color:#111" : ""}" aria-hidden="true">${esc((n || "?").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "₵")}</span>`;
+
+  function list() {
+    if (methods.length === 1) return method(0, true);
+    view.innerHTML = `<h1>${esc(L("payChoose"))}</h1>` + methods.map((m, i) => {
+      const x = info(m), sub = x.lines.map(r => r[1]).filter(Boolean)[0] || "";
+      return `<button class="method" type="button" data-i="${i}">${icon(m, x.name)}<span>${esc(x.name)}<span class="sub">${esc(sub)}</span></span><span class="go" aria-hidden="true">›</span></button>`;
+    }).join("");
+    history.replaceState(null, "", location.hash);
+  }
+  function method(i, only) {
+    const m = methods[i], x = info(m);
+    const amountRow = [[L("amount"), money(d.a)], ...(d.r ? [[L("reference"), d.r]] : [])];
+    const pixCode = m.type === "pix" && x.q.pay ? [["Pix copia e cola", x.q.text]] : [];
+    view.innerHTML = `${only ? "" : `<button class="back" type="button" data-a="back">‹ ${esc(L("payBack"))}</button>`}
+      <h1>${icon(m, x.name)} ${esc(x.name)}</h1>
+      ${x.site ? `<a class="btn primary" href="${esc(x.site)}" rel="noopener noreferrer" target="_blank">${esc(L("payOnSite"))} ↗</a>` : ""}
+      <button class="btn ${x.site ? "secondary" : "primary"}" type="button" data-a="scan">▦ ${esc(L("payScan"))}</button>
+      ${x.site ? "" : `<p class="note">${esc(L("payManual"))}</p>`}
+      ${rows([...x.lines, ...pixCode, ...amountRow])}
+      <div id="qrBox" hidden><canvas class="qr" id="qr" width="560" height="560" role="img" aria-label="QR"></canvas><p class="note" style="text-align:center">${esc(L("payScanNote"))}</p></div>`;
+    view.dataset.i = i;
+  }
+  view.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.i !== undefined) { history.pushState({ i: +b.dataset.i }, "", location.hash); return method(+b.dataset.i); }
+    if (b.dataset.copy !== undefined) return copy(b.dataset.copy);
+    if (b.dataset.a === "back") return history.back();
+    if (b.dataset.a === "scan") {
+      const box = $("qrBox"), x = info(methods[+view.dataset.i]);
+      box.hidden = false; const c = $("qr"), ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); Pay.drawQR(ctx, x.q.text, 0, 0, c.width);
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
+  window.addEventListener("popstate", e => { if (e.state && e.state.i !== undefined) method(e.state.i); else list(); });
+  list();
+})();
+</script>
+</body>
+</html>

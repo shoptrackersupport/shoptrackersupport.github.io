@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="530 30 300 320">
+  <!-- shield (same shape as the POS logo) -->
+  <path d="M680 38 L818 86 C818 200 790 290 680 342 C570 290 542 200 542 86 Z" fill="#1D2B4B"/>
+  <!-- invoice coming out of the phone -->
+  <rect x="648" y="74" width="64" height="40" fill="#fff"/>
+  <rect x="658" y="86" width="44" height="5" rx="2.5" fill="#B3B8C6"/>
+  <rect x="658" y="98" width="28" height="5" rx="2.5" fill="#B3B8C6"/>
+  <!-- phone -->
+  <rect x="632" y="106" width="96" height="182" rx="14" fill="#fff"/>
+  <!-- screen: the total -->
+  <rect x="646" y="124" width="68" height="44" rx="7" fill="#1D2B4B"/>
+  <rect x="655" y="143" width="50" height="6" rx="3" fill="#E0662A"/>
+  <!-- invoice lines instead of keys -->
+  <rect x="648" y="184" width="40" height="7" rx="3.5" fill="#1D2B4B"/><rect x="696" y="184" width="16" height="7" rx="3.5" fill="#1D2B4B"/>
+  <rect x="648" y="201" width="32" height="7" rx="3.5" fill="#1D2B4B"/><rect x="696" y="201" width="16" height="7" rx="3.5" fill="#1D2B4B"/>
+  <rect x="648" y="218" width="44" height="7" rx="3.5" fill="#1D2B4B"/><rect x="696" y="218" width="16" height="7" rx="3.5" fill="#1D2B4B"/>
+  <rect x="648" y="238" width="64" height="2.5" rx="1.25" fill="#B3B8C6"/>
+  <!-- paid check -->
+  <circle cx="696" cy="262" r="13" fill="#E0662A"/>
+  <path d="M689.5 262 l4.5 4.5 l8.5 -9" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="648" y="258" width="30" height="7" rx="3.5" fill="#1D2B4B"/>
+</svg>
