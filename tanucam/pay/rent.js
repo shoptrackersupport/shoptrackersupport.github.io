@@ -60,7 +60,7 @@ const Rent = (() => {
   function readLink(text) {
     const h = String(text || "").match(/(?:tanucam\/rent\/|tanucaminvoice:\/\/rent\?d=)#?([A-Za-z0-9_-]{20,})/) || String(text || "").match(/^#?([A-Za-z0-9_-]{20,})$/);
     if (!h) return null;
-    try { const d = JSON.parse(Pay.unb64u(h[1])); return d && d.v === 1 && (d.x === "t" || d.x === "c") ? d : null; } catch (e) { return null; }
+    try { const d = JSON.parse(Pay.unb64u(h[1])); return d && d.v === 1 && ["t", "c", "p"].includes(d.x) ? d : null; } catch (e) { return null; }
   }
   // What the tenant sends back: the months, amount, method and the transaction code, for the manager to confirm.
   const confirmUrl = o => SITE + "#" + Pay.b64u(JSON.stringify({ v: 1, x: "c", ...o }));

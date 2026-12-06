@@ -50,6 +50,7 @@
   label.stack { display: block; font-weight: 700; margin: 8px 0 10px; }
   label.stack input { display: block; width: 100%; margin-top: 6px; font: inherit; padding: 13px 14px; border: 2px solid var(--line); border-radius: 12px; text-transform: uppercase; }
   label.stack input:focus { border-color: var(--orange); outline: none; }
+  label.stack textarea, label.stack select { display: block; width: 100%; margin-top: 6px; font: inherit; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
   .note { color: var(--mute); font-size: .9rem; margin: 6px 0 12px; }
   .qr { display: block; margin: 8px auto 6px; width: min(280px, 80vw); height: auto; image-rendering: pixelated; }
   .safe { text-align: center; color: var(--mute); font-size: .82rem; margin: 6px 8px 0; }
@@ -83,7 +84,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let d = null;
-  try { d = JSON.parse(Pay.unb64u(location.hash.slice(1))); if (!d || d.v !== 1 || (d.x !== "t" && d.x !== "c")) d = null; } catch (e) { d = null; }
+  try { d = JSON.parse(Pay.unb64u(location.hash.slice(1))); if (!d || d.v !== 1 || !["t", "c", "p"].includes(d.x)) d = null; } catch (e) { d = null; }
   const nav = (navigator.language || "en").slice(0, 2);
   const lang = d && DOC_T[d.l] ? d.l : (DOC_T[nav] ? nav : "en");
   const L = (k, ...a) => dt(lang, k, ...a);
@@ -122,6 +123,19 @@
     return;
   }
 
+  /* ---------- the landlord: a tenant's problem report, to save in the app ---------- */
+  if (d.x === "p") {
+    document.title = `${L("issueTitle")} · Tanucam Invoice`;
+    $("biz").textContent = d.n || "Tanucam Invoice"; $("sub").textContent = L("issueTitle");
+    const data = location.hash.slice(1), intent = `intent://rent?d=${data}#Intent;scheme=tanucaminvoice;package=com.tanucam.invoice;end`;
+    view.innerHTML = `<section class="card"><h1>🛠 ${esc(d.t || "")}${d.u ? " · " + esc(d.u) : ""}</h1>
+      <p class="range">${esc(L("issue_" + d.g))}</p><p>${esc(d.b || "")}</p>
+      ${d.ph ? `<p class="note">📷 ${esc(L("issuePhotosSent", d.ph))}</p>` : ""}
+      <a class="btn primary" href="${esc(intent)}">${esc(L("issueSave"))}</a>
+      <button class="btn secondary" type="button" data-copy="${esc(location.href)}">${esc(L("confirmCopy"))}</button></section>`;
+    return;
+  }
+
   /* ---------- the tenant: pick months, pay, tell the landlord ---------- */
   document.title = `${L("rentPayTitle")} · ${d.n}`;
   $("biz").textContent = d.n;
@@ -136,6 +150,12 @@
   const total = () => Math.round(d.a * n * 100) / 100;
 
   function render() {
+    const keep = { cat: $("iCat") ? $("iCat").value : "", text: $("iText") ? $("iText").value : "", code: $("code") ? $("code").value : "" };
+    draw();
+    if (keep.cat) $("iCat").value = keep.cat; if (keep.text) $("iText").value = keep.text; if (keep.code && $("code")) $("code").value = keep.code;
+    if (photos.length) $("iPhN").textContent = "📷 " + L("issuePhotosSent", photos.length);
+  }
+  function draw() {
     const m = methods[pick];
     let pay = "";
     if (m) {
@@ -164,10 +184,30 @@
       <section class="card"><h1>${esc(L("payChoose"))}</h1>${methods.map((x, i) => {
         const nm = Pay.qrFor(x, 0, "", d.c, lang, d.n).name, sub = (Pay.lines(x, lang, ref)[0] || [])[1] || "";
         return `<button class="method${i === pick ? " on" : ""}" type="button" data-i="${i}"><span class="ic" style="background:${COLORS[x.type] || "#1D2B4B"};${x.type === "momo" ? "color:#111" : ""}" aria-hidden="true">${esc(nm.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase())}</span><span>${esc(nm)}<small>${esc(sub)}</small></span><span class="go" aria-hidden="true">›</span></button>`;
-      }).join("")}</section>${pay}`;
+      }).join("")}</section>${pay}
+      <section class="card"><h1>🛠 ${esc(L("issueBtn"))}</h1>
+        <label class="stack">${esc(L("issueCat"))}<select id="iCat" class="sel">${["repair", "water", "power", "security", "noise", "other"].map(k => `<option value="${k}">${esc(L("issue_" + k))}</option>`).join("")}</select></label>
+        <label class="stack">${esc(L("issueText"))}<textarea id="iText" rows="4"></textarea></label>
+        <label class="btn secondary">📷 ${esc(L("issuePhotos"))}<input type="file" id="iPh" accept="image/*" multiple hidden></label>
+        <p class="note" id="iPhN"></p>
+        <button class="btn wa" type="button" data-a="issue">${esc(L("issueSend", d.n))}</button>
+        <p class="note">${esc(L("issueNote", d.n))}</p>
+      </section>`;
+  }
+  let photos = [];
+  // Photos are made smaller on the phone (max 1600 px) so WhatsApp sends them quickly.
+  const shrink = f => new Promise(ok => { const img = new Image(), u = URL.createObjectURL(f); img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => ok(new File([b], (f.name || "photo").replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" })), "image/jpeg", .82); }; img.onerror = () => { URL.revokeObjectURL(u); ok(f); }; img.src = u; });
+  view.addEventListener("change", async e => { if (e.target.id !== "iPh") return; photos = await Promise.all([...e.target.files].slice(0, 6).map(shrink)); $("iPhN").textContent = photos.length ? "📷 " + L("issuePhotosSent", photos.length) : ""; });
+  async function sendIssue() {
+    const g = $("iCat").value, body = ($("iText").value || "").trim(); if (!body && !photos.length) return toast(L("issueText"));
+    const link = Rent.SITE + "#" + Pay.b64u(JSON.stringify({ v: 1, x: "p", i: d.i, n: d.n, t: d.t, u: d.u, l: d.l, g, b: body.slice(0, 600), ph: photos.length, at: Date.now() }));
+    const text = L("issueMsg", { name: d.t, unit: d.u, cat: L("issue_" + g), text: body }) + "\n" + link;
+    if (photos.length && navigator.canShare && navigator.canShare({ files: photos })) { try { await navigator.share({ files: photos, text }); return; } catch (err) { if (err && err.name === "AbortError") return; } }
+    location.href = d.w ? `https://wa.me/${d.w}?text=${encodeURIComponent(text)}` : `sms:?body=${encodeURIComponent(text)}`;
   }
   view.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b || b.dataset.copy !== undefined) return;
+    if (b.dataset.a === "issue") return sendIssue();
     if (b.dataset.n) { n = Math.min(24, Math.max(1, n + +b.dataset.n)); return render(); }
     if (b.dataset.i !== undefined) { pick = +b.dataset.i; render(); const pc = $("payCard"); if (pc) pc.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (b.dataset.a === "scan") {
