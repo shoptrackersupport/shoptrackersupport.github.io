@@ -150,5 +150,12 @@ const Pay = (() => {
       return d;
     } catch (e) { return null; }
   }
-  return { pageUrl, readPage, PAGE, paypal, venmo, cashapp, qrText, qrFor, epc, shortName, drawQR, lines, valid, pix, upi, crc16 };
+  // Mobile money has no web payment link; the phone's dialer opens the service's own menu (USSD) instead.
+  const USSD = {
+    mpesa_till: { KE: "*334#", TZ: "*150*00#" }, mpesa_paybill: { KE: "*334#", TZ: "*150*00#" },
+    momo: { GH: "*170#", UG: "*165#", RW: "*182#", ZM: "*115#", CM: "*126#", CI: "*133#" },
+    airtel: { UG: "*185#", TZ: "*150*60#" },
+  };
+  const ussd = (m, country) => (USSD[m.type] || {})[country] || "";
+  return { ussd, pageUrl, readPage, PAGE, paypal, venmo, cashapp, qrText, qrFor, epc, shortName, drawQR, lines, valid, pix, upi, crc16 };
 })();

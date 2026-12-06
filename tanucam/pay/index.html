@@ -117,13 +117,14 @@
     history.replaceState(null, "", location.hash);
   }
   function method(i, only) {
-    const m = methods[i], x = info(m);
+    const m = methods[i], x = info(m), dial = Pay.ussd(m, d.k);
     const amountRow = [[L("amount"), money(d.a)], ...(d.r ? [[L("reference"), d.r]] : [])];
     const pixCode = m.type === "pix" && x.q.pay ? [["Pix copia e cola", x.q.text]] : [];
     view.innerHTML = `${only ? "" : `<button class="back" type="button" data-a="back">‹ ${esc(L("payBack"))}</button>`}
       <h1>${icon(m, x.name)} ${esc(x.name)}</h1>
       ${x.site ? `<a class="btn primary" href="${esc(x.site)}" rel="noopener noreferrer" target="_blank">${esc(L("payOnSite"))} ↗</a>` : ""}
-      <button class="btn ${x.site ? "secondary" : "primary"}" type="button" data-a="scan">▦ ${esc(L("payScan"))}</button>
+      ${!x.site && dial ? `<a class="btn primary" href="tel:${encodeURIComponent(dial)}">📞 ${esc(L("payDial", dial))}</a>` : ""}
+      <button class="btn ${x.site || dial ? "secondary" : "primary"}" type="button" data-a="scan">▦ ${esc(L("payScan"))}</button>
       ${x.site ? "" : `<p class="note">${esc(L("payManual"))}</p>`}
       ${rows([...x.lines, ...pixCode, ...amountRow])}
       <div id="qrBox" hidden><canvas class="qr" id="qr" width="560" height="560" role="img" aria-label="QR"></canvas><p class="note" style="text-align:center">${esc(L("payScanNote"))}</p></div>`;
